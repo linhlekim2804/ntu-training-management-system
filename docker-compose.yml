@@ -17,8 +17,8 @@ services:
     build: ./ntu-training-management-system-be
     container_name: ntu-backend
     environment:
-      - APP_AUTO_MIGRATE=true
-      - APP_AUTO_SEED=true
+      - APP_AUTO_MIGRATE=false
+      - APP_AUTO_SEED=false
       - APP_TIMEZONE=Asia/Ho_Chi_Minh
       - TZ=Asia/Ho_Chi_Minh
       - MAIL_MAILER=${MAIL_MAILER:-smtp}

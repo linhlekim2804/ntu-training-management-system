@@ -176,14 +176,14 @@ const display = (value?: string | number | null) => {
 const formatDate = (value?: string | null) => {
   if (!value) return blank
   const match = value.match(/^(\d{4})-(\d{2})-(\d{2})/)
-  if (match) return `${match[3]}-${match[2]}-${match[1]}`
+  if (match) return `${match[3]}/${match[2]}/${match[1]}`
 
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return blank
   const day = String(date.getDate()).padStart(2, '0')
   const month = String(date.getMonth() + 1).padStart(2, '0')
   const year = date.getFullYear()
-  return `${day}-${month}-${year}`
+  return `${day}/${month}/${year}`
 }
 
 const toFormDate = (value?: string | null) => {
@@ -195,7 +195,7 @@ const toApiDate = (value: string) => {
   const normalized = value.trim()
   if (!normalized) return null
 
-  const match = normalized.match(/^(\d{2})-(\d{2})-(\d{4})$/)
+  const match = normalized.match(/^(\d{2})[/-](\d{2})[/-](\d{4})$/)
   if (!match) return undefined
 
   return `${match[3]}-${match[2]}-${match[1]}`
@@ -206,10 +206,12 @@ const sanitizePhone = (value: string) => value.replace(/\D/g, '').slice(0, 10)
 const resolveImageUrl = (value?: string | null) => {
   if (!value) return ''
   if (/^https?:\/\//i.test(value)) return value
-  if (value.startsWith('/')) return `${API_BASE_URL}${value}`
-  if (value.startsWith('api/student-images/')) return `${API_BASE_URL}/${value}`
-  if (value.startsWith('storage/')) return `${API_BASE_URL}/${value}`
-  return `${API_BASE_URL}/api/student-images/${value}`
+  let url = ''
+  if (value.startsWith('/')) url = `${API_BASE_URL}${value}`
+  else if (value.startsWith('api/student-images/')) url = `${API_BASE_URL}/${value}`
+  else if (value.startsWith('storage/')) url = `${API_BASE_URL}/${value}`
+  else url = `${API_BASE_URL}/api/student-images/${value}`
+  return `${url}?t=${Date.now()}`
 }
 
 const combinePlace = (...parts: Array<string | null | undefined>) => {
@@ -339,6 +341,11 @@ export default function StudentProfilePage() {
   const [editing, setEditing] = useState(false)
   const [profileEditOpen, setProfileEditOpen] = useState(false)
   const [profileForm, setProfileForm] = useState<EditableProfileForm>(() => formFromStudent(null))
+  const [imageError, setImageError] = useState(false)
+
+  useEffect(() => {
+    setImageError(false)
+  }, [student])
 
   const [academicYear, setAcademicYear] = useState(() => {
     try {
@@ -460,7 +467,7 @@ export default function StudentProfilePage() {
     const ngaySinhMe = toApiDate(profileForm.ngay_sinh_me)
 
     if ([ngaySinh, ngaySinhCha, ngaySinhMe].some((value) => value === undefined)) {
-      setError('Ngày tháng trong form phải nhập theo định dạng ngày-tháng-năm, ví dụ 03-02-2005.')
+      setError('Ngày tháng trong form phải nhập theo định dạng ngày/tháng/năm, ví dụ 03/02/2005.')
       return
     }
 
@@ -600,7 +607,15 @@ export default function StudentProfilePage() {
       <main className="student-profile-page">
         <section className="student-profile-hero">
           <div className="student-profile-avatar">
-            {resolvedAvatarUrl ? <img src={resolvedAvatarUrl} alt={display(student?.ten_sinh_vien)} /> : <UserCircleIcon aria-hidden="true" />}
+            {resolvedAvatarUrl && !imageError ? (
+              <img
+                src={resolvedAvatarUrl}
+                alt={display(student?.ten_sinh_vien)}
+                onError={() => setImageError(true)}
+              />
+            ) : (
+              <UserCircleIcon aria-hidden="true" />
+            )}
           </div>
           <div>
             <p className="student-profile-eyebrow">Hồ sơ sinh viên</p>
@@ -700,7 +715,7 @@ export default function StudentProfilePage() {
                           <div className="student-profile-edit-main">
                             {activeTab === 'personal' && (
                               <EditSection title="Thông tin cá nhân" icon={UserCircleIcon}>
-                                <Field label="Ngày sinh" value={profileForm.ngay_sinh} placeholder="ngày-tháng-năm" onChange={(value) => updateForm('ngay_sinh', value)} />
+                                <Field label="Ngày sinh" value={profileForm.ngay_sinh} placeholder="ngày/tháng/năm" onChange={(value) => updateForm('ngay_sinh', value)} />
                                 <ProvinceField label="Nơi sinh" value={profileForm.noi_sinh} provinces={provinces} onChange={(value) => updateForm('noi_sinh', value)} />
                                 <SelectField label="Giới tính" value={profileForm.gioi_tinh} options={GENDER_OPTIONS} onChange={(value) => updateForm('gioi_tinh', value)} />
                                 <SelectField label="Dân tộc" value={profileForm.dan_toc} options={ethnicOptions} onChange={(value) => updateForm('dan_toc', value)} />
@@ -729,13 +744,13 @@ export default function StudentProfilePage() {
                               <EditSection title="Thông tin gia đình" icon={UsersIcon}>
                                 <div className="span-2 student-profile-edit-sub-header">Thông tin về Cha</div>
                                 <Field label="Họ tên cha" value={profileForm.ho_ten_cha} onChange={(value) => updateForm('ho_ten_cha', value)} />
-                                <Field label="Ngày sinh cha" value={profileForm.ngay_sinh_cha} placeholder="ngày-tháng-năm" onChange={(value) => updateForm('ngay_sinh_cha', value)} />
+                                <Field label="Ngày sinh cha" value={profileForm.ngay_sinh_cha} placeholder="ngày/tháng/năm" onChange={(value) => updateForm('ngay_sinh_cha', value)} />
                                 <ProvinceField label="Quê quán cha" value={profileForm.que_quan_cha_tinh_thanh_pho} provinces={provinces} onChange={(value) => updateForm('que_quan_cha_tinh_thanh_pho', value)} />
                                 <Field label="Nghề nghiệp cha" value={profileForm.nghe_nghiep_cha} onChange={(value) => updateForm('nghe_nghiep_cha', value)} />
 
                                 <div className="span-2 student-profile-edit-sub-header" style={{ marginTop: '16px' }}>Thông tin về Mẹ</div>
                                 <Field label="Họ tên mẹ" value={profileForm.ho_ten_me} onChange={(value) => updateForm('ho_ten_me', value)} />
-                                <Field label="Ngày sinh mẹ" value={profileForm.ngay_sinh_me} placeholder="ngày-tháng-năm" onChange={(value) => updateForm('ngay_sinh_me', value)} />
+                                <Field label="Ngày sinh mẹ" value={profileForm.ngay_sinh_me} placeholder="ngày/tháng/năm" onChange={(value) => updateForm('ngay_sinh_me', value)} />
                                 <ProvinceField label="Quê quán mẹ" value={profileForm.que_quan_me_tinh_thanh_pho} provinces={provinces} onChange={(value) => updateForm('que_quan_me_tinh_thanh_pho', value)} />
                                 <Field label="Nghề nghiệp mẹ" value={profileForm.nghe_nghiep_me} onChange={(value) => updateForm('nghe_nghiep_me', value)} />
                               </EditSection>

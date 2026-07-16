@@ -97,6 +97,19 @@ const display = (value?: string | null) => {
   return normalized || 'Chưa cập nhật'
 }
 
+const formatDate = (value?: string | null) => {
+  if (!value) return 'Chưa cập nhật'
+  const match = value.match(/^(\d{4})-(\d{2})-(\d{2})/)
+  if (match) return `${match[3]}/${match[2]}/${match[1]}`
+
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return 'Chưa cập nhật'
+  const day = String(date.getDate()).padStart(2, '0')
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const year = date.getFullYear()
+  return `${day}/${month}/${year}`
+}
+
 const combinePlace = (...parts: Array<string | null | undefined>) => {
   const values = parts.map((part) => String(part ?? '').trim()).filter(Boolean)
   return values.length > 0 ? values.join(', ') : 'Chưa cập nhật'
@@ -117,10 +130,12 @@ const joinDateTime = (date: string, time: string) => {
 const resolveImageUrl = (value?: string | null) => {
   if (!value) return ''
   if (/^https?:\/\//i.test(value)) return value
-  if (value.startsWith('/')) return `${API_BASE_URL}${value}`
-  if (value.startsWith('api/student-images/')) return `${API_BASE_URL}/${value}`
-  if (value.startsWith('storage/')) return `${API_BASE_URL}/${value}`
-  return `${API_BASE_URL}/api/student-images/${value}`
+  let url = ''
+  if (value.startsWith('/')) url = `${API_BASE_URL}${value}`
+  else if (value.startsWith('api/student-images/')) url = `${API_BASE_URL}/${value}`
+  else if (value.startsWith('storage/')) url = `${API_BASE_URL}/${value}`
+  else url = `${API_BASE_URL}/api/student-images/${value}`
+  return `${url}?t=${Date.now()}`
 }
 
 const escapeHtml = (value: unknown) => String(value ?? '')
@@ -138,13 +153,13 @@ const studentInfoSections = (student: StudentAccount): Array<{ title: string; fi
       fields: [
         ['Mã sinh viên', student.username],
         ['Họ tên', display(student.display_name || profile?.ten_sinh_vien)],
-        ['Ngày sinh', display(profile?.ngay_sinh)],
+        ['Ngày sinh', formatDate(profile?.ngay_sinh)],
         ['Nơi sinh', display(profile?.noi_sinh)],
         ['Giới tính', display(profile?.gioi_tinh)],
         ['Email', display(student.email || profile?.email)],
         ['Số điện thoại', display(profile?.so_dien_thoai)],
         ['Số CCCD', display(profile?.so_cccd)],
-        ['Ngày cấp CCCD', display(profile?.ngay_cap_cccd)],
+        ['Ngày cấp CCCD', formatDate(profile?.ngay_cap_cccd)],
         ['Nơi cấp CCCD', display(profile?.noi_cap_cccd)],
       ],
     },
@@ -175,11 +190,11 @@ const studentInfoSections = (student: StudentAccount): Array<{ title: string; fi
       title: 'Thông tin gia đình',
       fields: [
         ['Họ tên cha', display(profile?.ho_ten_cha)],
-        ['Ngày sinh cha', display(profile?.ngay_sinh_cha)],
+        ['Ngày sinh cha', formatDate(profile?.ngay_sinh_cha)],
         ['Quê quán cha', display(profile?.que_quan_cha)],
         ['Nghề nghiệp cha', display(profile?.nghe_nghiep_cha)],
         ['Họ tên mẹ', display(profile?.ho_ten_me)],
-        ['Ngày sinh mẹ', display(profile?.ngay_sinh_me)],
+        ['Ngày sinh mẹ', formatDate(profile?.ngay_sinh_me)],
         ['Quê quán mẹ', display(profile?.que_quan_me)],
         ['Nghề nghiệp mẹ', display(profile?.nghe_nghiep_me)],
       ],
@@ -204,6 +219,7 @@ export default function AdminStudentInfoPage({ access = 'admin' }: StudentInfoPa
   const [uploadingImageId, setUploadingImageId] = useState<number | null>(null)
   const [savingStudentId, setSavingStudentId] = useState<number | null>(null)
   const [academicDrafts, setAcademicDrafts] = useState<Record<number, { lop_id: string; nganh_dao_tao_id: string }>>({})
+  const [failedImageIds, setFailedImageIds] = useState<Set<number>>(() => new Set())
   const [profileWindow, setProfileWindow] = useState({
     start_date: '',
     start_time: '',
@@ -227,6 +243,7 @@ export default function AdminStudentInfoPage({ access = 'admin' }: StudentInfoPa
 
   const loadData = async () => {
     setIsLoading(true)
+    setFailedImageIds(new Set())
     try {
       const [accountsResponse, profileWindowResponse, catalogResponse] = await Promise.all([
         apiGet<AccountsResponse>('/admin/accounts', { params: { role: 'student' } }),
@@ -642,7 +659,19 @@ export default function AdminStudentInfoPage({ access = 'admin' }: StudentInfoPa
                       <tr key={student.id}>
                         <td>
                           <div className="asi-avatar">
-                            {imageUrl ? <img src={imageUrl} alt={display(student.display_name)} /> : <span>{student.display_name?.charAt(0) || 'S'}</span>}
+                            {imageUrl && !failedImageIds.has(student.id) ? (
+                              <img
+                                src={imageUrl}
+                                alt={display(student.display_name)}
+                                onError={() => setFailedImageIds((prev) => {
+                                  const next = new Set(prev)
+                                  next.add(student.id)
+                                  return next
+                                })}
+                              />
+                            ) : (
+                              <span>{student.display_name?.charAt(0) || 'S'}</span>
+                            )}
                           </div>
                         </td>
                         <td className="asi-code">{student.username}</td>

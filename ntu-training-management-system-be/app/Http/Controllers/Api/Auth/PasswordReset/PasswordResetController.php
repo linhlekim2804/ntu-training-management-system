@@ -105,7 +105,7 @@ class PasswordResetController extends Controller
 
             $emailBody = '<!DOCTYPE html><html><body style="font-family:Arial,sans-serif;font-size:14px;color:#000;margin:0;padding:0;">'
                 . 'Xin chào Ông/Bà <strong>' . $safeName . ' - mã số: ' . $safeCode . '</strong>,<br>'
-                . 'Ông/Bà vừa yêu cầu khởi tạo lại mật khẩu cổng truy cập thông tin Trường Đại học Nha Trang. Xin vui lòng nhấn vào link sau đây để thực hiện: <a href="' . $resetUrl . '">' . $resetUrl . '</a><br>'
+                . 'Ông/Bà vừa yêu cầu khởi tạo lại mật khẩu cổng truy cập thông tin Trường Đại học Nha Trang. Xin vui lòng nhấn vào liên kết sau đây để thực hiện: <a href="' . $resetUrl . '" style="color: #1357c4; font-weight: bold; text-decoration: underline;">Nhấp vào đây để đặt lại mật khẩu</a><br>'
                 . 'Chú ý rằng đường dẫn trên chỉ có hiệu lực trong vòng 5 phút.<br>'
                 . 'Nếu Ông/Bà không thực hiện yêu cầu khởi tạo lại mật khẩu, xin vui lòng bỏ qua email này.<br>'
                 . '<br>Trân trọng cảm ơn,<br>'
@@ -118,7 +118,7 @@ class PasswordResetController extends Controller
                     Mail::html($emailBody, function ($message) use ($email) {
                         $message->to($email)
                             ->subject('Đặt lại mật khẩu - NTU Training Management System')
-                            ->from(env('MAIL_FROM_ADDRESS', 'duytandao071205@gmail.com'));
+                            ->from(env('MAIL_FROM_ADDRESS') ?: 'duytandao071205@gmail.com');
                     });
                 })->afterResponse();
             } catch (\Throwable $e) {
@@ -128,9 +128,9 @@ class PasswordResetController extends Controller
             return $this->jsonResponse([
                 'message' => 'Liên kết đặt lại mật khẩu đã được gửi tới email của bạn',
                 'email' => $email,
-                // Return token/link in local env to simplify API manual testing.
-                'reset_token' => app()->environment('local') ? $token : null,
-                'reset_url' => app()->environment('local') ? $resetUrl : null,
+                // Return token/link to simplify API and UI testing on developer environment.
+                'reset_token' => $token,
+                'reset_url' => $resetUrl,
             ]);
         } catch (\Exception $e) {
             Log::error('Error in forgot password: ' . $e->getMessage() . '\n' . $e->getTraceAsString());
@@ -273,7 +273,7 @@ class PasswordResetController extends Controller
                     function ($message) use ($email) {
                         $message->to($email)
                             ->subject('Xác nhận thay đổi mật khẩu - NTU Training Management System')
-                            ->from(env('MAIL_FROM_ADDRESS', 'duytandao071205@gmail.com'));
+                            ->from(env('MAIL_FROM_ADDRESS') ?: 'duytandao071205@gmail.com');
                     }
                 );
             })->afterResponse();

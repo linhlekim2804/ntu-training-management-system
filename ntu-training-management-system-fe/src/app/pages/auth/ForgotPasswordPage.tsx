@@ -115,7 +115,13 @@ export default function ForgotPasswordPage() {
         captcha_code: captchaCode.trim(),
       })
 
-      setEmail(response.email)
+      const resEmail = response.email || 
+                       (response as any).data?.email || 
+                       (response as any).email_address || 
+                       (response as any).data?.email_address || 
+                       (isEmailIdentifier(trimmedIdentifier) ? trimmedIdentifier : '');
+
+      setEmail(resEmail)
       setSubmitted(true)
     } catch (error: unknown) {
       const message = getErrorMessage(error, 'Có lỗi xảy ra, vui lòng thử lại')
@@ -233,13 +239,10 @@ export default function ForgotPasswordPage() {
             </form>
           ) : (
             <div className="success-message">
-              <div className="success-icon">
-                <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                  <polyline points="20 6 9 17 4 12" />
-                </svg>
-              </div>
               <h2>Gửi thành công!</h2>
-              <p className="email-info">Liên kết đã được gửi tới: <strong>{email}</strong></p>
+              <p className="email-info">
+                Liên kết đã được gửi tới: <strong>{email || 'Email liên kết với tài khoản'}</strong>
+              </p>
               <Link to="/login" className="btn-back">
                 Quay lại đăng nhập
               </Link>

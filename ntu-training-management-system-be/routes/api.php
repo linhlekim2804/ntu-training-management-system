@@ -125,6 +125,8 @@ Route::middleware(['auth:sanctum', 'permission:admin.config.manage'])->group(fun
     Route::get('/admin/academic-terms/current', [AcademicTermController::class, 'current']);
     Route::get('/admin/student-profile-edit-window', [AcademicTermController::class, 'profileEditWindow']);
     Route::post('/admin/student-profile-edit-window', [AcademicTermController::class, 'saveProfileEditWindow']);
+    Route::get('/admin/grade-weight-edit-window', [AcademicTermController::class, 'gradeWeightEditWindow']);
+    Route::post('/admin/grade-weight-edit-window', [AcademicTermController::class, 'saveGradeWeightEditWindow']);
     Route::post('/admin/academic-years', [AcademicTermController::class, 'storeAcademicYear']);
     Route::post('/admin/academic-terms/current', [AcademicTermController::class, 'switchCurrent']);
     Route::post('/admin/academic-terms/switch', [AcademicTermController::class, 'switchCurrent']);

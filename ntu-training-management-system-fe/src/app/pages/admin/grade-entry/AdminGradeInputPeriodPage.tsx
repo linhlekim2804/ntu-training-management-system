@@ -43,6 +43,11 @@ export default function AdminGradeInputPeriodPage() {
   const [endTime, setEndTime] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [isSaving, setIsSaving] = useState(false)
+  const [weightStartDate, setWeightStartDate] = useState('')
+  const [weightStartTime, setWeightStartTime] = useState('')
+  const [weightEndDate, setWeightEndDate] = useState('')
+  const [weightEndTime, setWeightEndTime] = useState('')
+  const [isSavingWeight, setIsSavingWeight] = useState(false)
 
   const availableSemesters = useMemo(() => (
     years.find((year) => String(year.id) === yearId)?.hoc_kys ?? []
@@ -55,9 +60,10 @@ export default function AdminGradeInputPeriodPage() {
   const loadData = useCallback(async () => {
     setIsLoading(true)
     try {
-      const [termResponse, periodResponse] = await Promise.all([
+      const [termResponse, periodResponse, weightResponse] = await Promise.all([
         apiGet<AcademicTermsResponse>('/admin/academic-terms'),
         apiGet<PeriodsResponse>('/admin/grade-input-periods'),
+        apiGet<{ data: { starts_at?: string | null; ends_at?: string | null } }>('/admin/grade-weight-edit-window'),
       ])
 
       const nextYears = termResponse.nam_hocs ?? []
@@ -68,6 +74,20 @@ export default function AdminGradeInputPeriodPage() {
       if (current) {
         setYearId(String(current.nam_hoc_id))
         setSemester(String(current.hoc_ky))
+      }
+
+      if (weightResponse.data) {
+        const { starts_at, ends_at } = weightResponse.data
+        if (starts_at) {
+          const parts = starts_at.split('T')
+          setWeightStartDate(parts[0] || '')
+          setWeightStartTime(parts[1]?.slice(0, 5) || '')
+        }
+        if (ends_at) {
+          const parts = ends_at.split('T')
+          setWeightEndDate(parts[0] || '')
+          setWeightEndTime(parts[1]?.slice(0, 5) || '')
+        }
       }
     } catch (error) {
       showAlert({
@@ -124,6 +144,41 @@ export default function AdminGradeInputPeriodPage() {
       showAlert({ title: 'Không lưu được', message: messageFromError(error, 'Vui lòng thử lại.'), variant: 'error' })
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  const handleSaveWeightWindow = async () => {
+    const wStartsAt = weightStartDate && weightStartTime ? `${weightStartDate}T${weightStartTime}` : ''
+    const wEndsAt = weightEndDate && weightEndTime ? `${weightEndDate}T${weightEndTime}` : ''
+
+    if (!wStartsAt || !wEndsAt) {
+      showAlert({ title: 'Thiếu thông tin', message: 'Vui lòng nhập đầy đủ ngày và giờ cho khoảng thời gian đổi hệ số.', variant: 'error' })
+      return
+    }
+
+    if (new Date(wEndsAt) <= new Date(wStartsAt)) {
+      showAlert({ title: 'Thời gian không hợp lệ', message: 'Thời điểm kết thúc phải sau thời điểm bắt đầu.', variant: 'error' })
+      return
+    }
+
+    setIsSavingWeight(true)
+    try {
+      await apiPost('/admin/grade-weight-edit-window', {
+        starts_at: wStartsAt,
+        ends_at: wEndsAt,
+        enabled: true,
+      })
+
+      showAlert({
+        title: 'Đã lưu thời gian hệ số',
+        message: 'Giảng viên chỉ cập nhật hệ số loại điểm được trong khoảng thời gian vừa thiết lập.',
+        variant: 'success',
+      })
+      await loadData()
+    } catch (error) {
+      showAlert({ title: 'Không lưu được', message: messageFromError(error, 'Vui lòng thử lại.'), variant: 'error' })
+    } finally {
+      setIsSavingWeight(false)
     }
   }
 
@@ -219,6 +274,43 @@ export default function AdminGradeInputPeriodPage() {
               </tbody>
             </table>
           </div>
+        </div>
+
+        <div className="ac-card" style={{ marginTop: '24px' }}>
+          <div className="ac-section-header" style={{ marginBottom: '16px', borderBottom: '1px solid #e5e7eb', paddingBottom: '8px' }}>
+            <h3 style={{ fontSize: '18px', fontWeight: 600, color: '#111827' }}>Thời gian cấu hình trọng số (hệ số) điểm</h3>
+            <p className="ac-section-desc">Cấu hình khoảng thời gian riêng cho phép giảng viên thay đổi trọng số (hệ số) điểm của lớp học phần.</p>
+          </div>
+
+          <form onSubmit={(event) => { event.preventDefault(); void handleSaveWeightWindow() }}>
+            <div className="ac-form-grid">
+              <div className="ac-form-group">
+                <label className="ac-label">Ngày bắt đầu</label>
+                <Input type="date" className="ac-input" value={weightStartDate} onChange={(event) => setWeightStartDate(event.target.value)} />
+              </div>
+
+              <div className="ac-form-group">
+                <label className="ac-label">Giờ bắt đầu</label>
+                <Input type="time" className="ac-input" value={weightStartTime} onChange={(event) => setWeightStartTime(event.target.value)} />
+              </div>
+
+              <div className="ac-form-group">
+                <label className="ac-label">Ngày kết thúc</label>
+                <Input type="date" className="ac-input" value={weightEndDate} min={weightStartDate || undefined} onChange={(event) => setWeightEndDate(event.target.value)} />
+              </div>
+
+              <div className="ac-form-group">
+                <label className="ac-label">Giờ kết thúc</label>
+                <Input type="time" className="ac-input" value={weightEndTime} min={weightStartDate && weightEndDate === weightStartDate ? weightStartTime : undefined} onChange={(event) => setWeightEndTime(event.target.value)} />
+              </div>
+            </div>
+
+            <div className="ac-form-actions">
+              <Button type="submit" className="ac-btn-save" disabled={isSavingWeight || isLoading}>
+                {isSavingWeight ? 'Đang lưu...' : 'Lưu thời gian cấu hình hệ số'}
+              </Button>
+            </div>
+          </form>
         </div>
       </section>
     </main>

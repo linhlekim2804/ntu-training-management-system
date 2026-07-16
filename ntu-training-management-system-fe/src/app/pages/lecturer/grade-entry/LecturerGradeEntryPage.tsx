@@ -474,6 +474,9 @@ export default function LecturerGradeEntryPage() {
   const [periodText, setPeriodText] = useState('')
   const [isLoading, setIsLoading] = useState(true)
   const [isSavingWeights, setIsSavingWeights] = useState(false)
+  const [gradeInputOpen, setGradeInputOpen] = useState(false)
+  const [weightEditOpen, setWeightEditOpen] = useState(false)
+  const [weightPeriodText, setWeightPeriodText] = useState('')
 
   const filteredClasses = useMemo(() => {
     const keyword = courseCode.trim().toLowerCase()
@@ -501,9 +504,14 @@ export default function LecturerGradeEntryPage() {
         params: nextTermId ? { hoc_ky_id: Number(nextTermId) } : undefined,
       })
       setClasses(response.data)
+      setGradeInputOpen(Boolean(response.grade_input_open))
+      setWeightEditOpen(Boolean(response.grade_weight_edit_window?.is_open))
       setPeriodText(response.grade_input_period
         ? `Thời gian nhập điểm: ${formatDateTime(response.grade_input_period.starts_at)} - ${formatDateTime(response.grade_input_period.ends_at)}`
         : 'Chưa cấu hình thời gian nhập điểm cho học kỳ này')
+      setWeightPeriodText(response.grade_weight_edit_window?.starts_at
+        ? `Thời gian cập nhật hệ số: ${formatDateTime(response.grade_weight_edit_window.starts_at)} - ${formatDateTime(response.grade_weight_edit_window.ends_at)}`
+        : '')
     } catch (error) {
       showAlert({
         title: 'Không tải được danh sách lớp',
@@ -580,6 +588,7 @@ export default function LecturerGradeEntryPage() {
       setDetail(response.data)
       setWeights(response.data.weights ?? defaultWeights)
       setDraftWeights(response.data.weights ?? defaultWeights)
+      setWeightEditOpen(Boolean(response.data.grade_weight_edit_window?.is_open))
     } catch (error) {
       showAlert({
         title: 'Không tải được bảng điểm',
@@ -709,7 +718,12 @@ export default function LecturerGradeEntryPage() {
         </section>
 
         <section className="lge-class-panel">
-          <div className="lge-period-line">{periodText}</div>
+          <div className="lge-period-line" style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+            <span>{periodText}</span>
+            {weightPeriodText && (
+              <span style={{ fontSize: '13px', color: '#0369a1' }}>{weightPeriodText}</span>
+            )}
+          </div>
           <div className="lge-action-bar">
             {selectedClassId ? (
               <>
@@ -787,7 +801,7 @@ export default function LecturerGradeEntryPage() {
                         </label>
                       </td>
                       <td>
-                        <button type="button" className="lge-icon-btn" onClick={() => { openClass(item.id); setShowWeightModal(true) }} title="Cập nhật hệ số loại điểm" aria-label="Cập nhật hệ số loại điểm">
+                        <button type="button" className="lge-icon-btn" onClick={() => { openClass(item.id); setShowWeightModal(true) }} title={weightEditOpen ? "Cập nhật hệ số loại điểm" : "Xem hệ số loại điểm"} aria-label={weightEditOpen ? "Cập nhật hệ số loại điểm" : "Xem hệ số loại điểm"}>
                           <PencilSquareIcon />
                         </button>
                       </td>
@@ -808,16 +822,18 @@ export default function LecturerGradeEntryPage() {
                 <h2 id="lge-weight-title">Cập nhật hệ số loại điểm</h2>
                 <button type="button" onClick={() => setShowWeightModal(false)} aria-label="Đóng">×</button>
               </div>
-              <label>Điểm bộ phận<input value={weightDisplayValue(draftWeights.attendance_weight)} type="text" inputMode="decimal" onChange={(event) => updateDraftWeight('attendance_weight', event.target.value)} /></label>
-              <label>Điểm giữa kỳ<input value={weightDisplayValue(draftWeights.midterm_weight)} type="text" inputMode="decimal" onChange={(event) => updateDraftWeight('midterm_weight', event.target.value)} /></label>
-              <label>Điểm thi kết thúc<input value={weightDisplayValue(draftWeights.final_weight)} type="text" inputMode="decimal" onChange={(event) => updateDraftWeight('final_weight', event.target.value)} /></label>
+              <label>Điểm bộ phận<input value={weightDisplayValue(draftWeights.attendance_weight)} disabled={!weightEditOpen} type="text" inputMode="decimal" onChange={(event) => updateDraftWeight('attendance_weight', event.target.value)} /></label>
+              <label>Điểm giữa kỳ<input value={weightDisplayValue(draftWeights.midterm_weight)} disabled={!weightEditOpen} type="text" inputMode="decimal" onChange={(event) => updateDraftWeight('midterm_weight', event.target.value)} /></label>
+              <label>Điểm thi kết thúc<input value={weightDisplayValue(draftWeights.final_weight)} disabled={!weightEditOpen} type="text" inputMode="decimal" onChange={(event) => updateDraftWeight('final_weight', event.target.value)} /></label>
               <p className={Math.round((Number(draftWeights.attendance_weight) + Number(draftWeights.midterm_weight) + Number(draftWeights.final_weight)) * 100) / 100 === 100 ? 'valid' : 'invalid'}>
                 Tổng hệ số: {Number(draftWeights.attendance_weight) + Number(draftWeights.midterm_weight) + Number(draftWeights.final_weight)}
               </p>
-              <div className="lge-weight-modal-actions">
-                <button type="button" className="lge-soft-btn" onClick={() => setShowWeightModal(false)}>Hủy</button>
-                <button type="submit" className="lge-primary-btn" disabled={isSavingWeights}>{isSavingWeights ? 'Đang lưu...' : 'Lưu hệ số'}</button>
-              </div>
+              {weightEditOpen && (
+                <div className="lge-weight-modal-actions">
+                  <button type="button" className="lge-soft-btn" onClick={() => setShowWeightModal(false)}>Hủy</button>
+                  <button type="submit" className="lge-primary-btn" disabled={isSavingWeights}>{isSavingWeights ? 'Đang lưu...' : 'Lưu hệ số'}</button>
+                </div>
+              )}
             </form>
           </div>
         )}

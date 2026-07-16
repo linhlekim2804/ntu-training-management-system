@@ -83,6 +83,10 @@ class User extends Authenticatable
     {
         $this->syncProfileFromRole();
 
+        if (! $this->profile_id || ! $this->profile_type) {
+            return null;
+        }
+
         $profile = $this->relationLoaded('profile')
             ? $this->profile
             : $this->profile()->first();
@@ -99,6 +103,10 @@ class User extends Authenticatable
     public function profileName(): ?string
     {
         $this->syncProfileFromRole();
+
+        if (! $this->profile_id || ! $this->profile_type) {
+            return null;
+        }
 
         $profile = $this->relationLoaded('profile')
             ? $this->profile

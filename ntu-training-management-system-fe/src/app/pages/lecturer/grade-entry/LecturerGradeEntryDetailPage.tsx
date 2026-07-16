@@ -40,6 +40,12 @@ type ClassDetailResponse = {
     students: StudentGrade[]
     grade_input_open: boolean
     weights: WeightConfig
+    grade_weight_edit_window?: {
+      starts_at?: string | null
+      ends_at?: string | null
+      enabled: boolean
+      is_open: boolean
+    } | null
   }
 }
 
@@ -545,9 +551,11 @@ export default function LecturerGradeEntryDetailPage() {
             <button type="button" className="lge-primary-btn" disabled={!detail || isSaving || !detail.grade_input_open} onClick={() => void saveGrades()}>
               {isSaving ? 'Đang lưu...' : 'Thực hiện'}
             </button>
-            <button type="button" className="lge-soft-btn" disabled={!detail}>
-              Cập nhật hệ số loại điểm
-            </button>
+            {detail?.grade_weight_edit_window?.is_open && (
+              <button type="button" className="lge-soft-btn" disabled={!detail}>
+                Cập nhật hệ số loại điểm
+              </button>
+            )}
             <Link className="lge-soft-link" to="/canbo/nhapdiem">Trở về</Link>
           </div>
         </section>

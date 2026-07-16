@@ -78,6 +78,7 @@ class GradeEntryController extends Controller
             'data' => $classes->all(),
             'grade_input_period' => $termId > 0 ? $this->periodPayload($this->periodForTerm($termId)) : null,
             'grade_input_open' => $termId > 0 && $this->activePeriodForTerm($termId) !== null,
+            'grade_weight_edit_window' => $this->gradeWeightEditWindowPayload(),
         ]);
     }
 
@@ -108,6 +109,7 @@ class GradeEntryController extends Controller
                 'grade_input_period' => $this->periodPayload($this->periodForTerm($lopHocPhanDangKy->hoc_ky_id)),
                 'grade_input_open' => $this->activePeriodForTerm($lopHocPhanDangKy->hoc_ky_id) !== null,
                 'weights' => $this->weightPayload($this->weightsForClass($lopHocPhanDangKy, $lecturer)),
+                'grade_weight_edit_window' => $this->gradeWeightEditWindowPayload(),
             ],
         ]);
     }
@@ -116,6 +118,10 @@ class GradeEntryController extends Controller
     {
         $lecturer = $this->currentLecturer($request);
         $this->assertLecturerOwnsClass($lecturer, $lopHocPhanDangKy);
+
+        if (! $this->isGradeWeightEditWindowOpen()) {
+            return $this->jsonResponse(['message' => 'Thời gian cập nhật hệ số loại điểm chưa mở hoặc đã kết thúc.'], 422);
+        }
 
         $payload = $request->validate([
             'attendance_weight' => ['required', 'numeric', 'min:0', 'max:100'],
@@ -586,5 +592,44 @@ class GradeEntryController extends Controller
                     'result' => $calculated['result'],
                 ])->save();
             });
+    }
+
+    private function isGradeWeightEditWindowOpen(): bool
+    {
+        $payload = $this->gradeWeightEditWindowPayload();
+        return (bool) ($payload['is_open'] ?? false);
+    }
+
+    private function gradeWeightEditWindowPayload(): array
+    {
+        if (! Schema::hasTable('he_thong_cau_hinhs')) {
+            return [
+                'starts_at' => null,
+                'ends_at' => null,
+                'enabled' => false,
+                'is_open' => false,
+            ];
+        }
+
+        $value = HeThongCauHinh::query()->find('grade_weight_edit_window')?->value;
+        $config = json_decode((string) $value, true);
+        $config = is_array($config) ? $config : [];
+        $startsAt = $config['starts_at'] ?? null;
+        $endsAt = $config['ends_at'] ?? null;
+        $enabled = (bool) ($config['enabled'] ?? false);
+        $isOpen = false;
+
+        if ($enabled && $startsAt && $endsAt) {
+            $now = now();
+            $isOpen = $now->greaterThanOrEqualTo(\Carbon\Carbon::parse($startsAt))
+                && $now->lessThanOrEqualTo(\Carbon\Carbon::parse($endsAt));
+        }
+
+        return [
+            'starts_at' => $startsAt,
+            'ends_at' => $endsAt,
+            'enabled' => $enabled,
+            'is_open' => $isOpen,
+        ];
     }
 }
